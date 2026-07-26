@@ -2,8 +2,273 @@
 <html>
 <head>
   <meta charset="UTF-8" />
-  <title>HTML5 Game in an Afternoon</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Warzone: Last Straw</title>
+
   <link rel="stylesheet" href="css/app.css" type="text/css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Chakra+Petch:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      --bg-denim:#152847;
+      --bg-panel:#152340;
+      --denim-light:#2f4d78;
+      --fire-orange:#ff8a1f;
+      --fire-dark:#a8351a;
+      --char-black:#140d08;
+      --chrome-light:#eef0f3;
+      --chrome-mid:#9aa0a8;
+      --chrome-dark:#4a4f57;
+      --map-green:#5b6b3a;
+      --text-light:#f2eee6;
+      --text-muted:#93a1bc;
+      --line:rgba(154,167,188,0.2);
+    }
+
+    *{box-sizing:border-box;}
+    @media (prefers-reduced-motion: reduce){
+      *{animation-duration:0.001ms !important; animation-iteration-count:1 !important; transition-duration:0.001ms !important;}
+    }
+
+    /* css/app.css assumes a fullscreen, non-scrolling canvas page
+       (html,body height:100%/overflow:hidden, #gameContainer height:100%).
+       This page scrolls (hero + manual below the game), so override those
+       specific rules back to a normal flowing layout. */
+    html, body{
+      height:auto;
+      overflow:visible;
+    }
+    #gameContainer{
+      position:static;
+      height:auto;
+      overflow:hidden;
+    }
+
+    body{
+      margin:0;
+      min-height:100vh;
+      font-family:'Chakra Petch',sans-serif;
+      color:var(--text-light);
+      background:
+        radial-gradient(1000px 460px at 50% -10%, rgba(255,138,31,0.08), transparent 60%),
+        linear-gradient(180deg, #0d1930 0%, var(--bg-denim) 45%, #0b1526 100%);
+      background-attachment:fixed;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      padding:0 0 48px;
+    }
+
+    /* ---------- HERO ---------- */
+    .hero{
+      position:relative;
+      width:100%;
+      max-width:1200px;
+      aspect-ratio:4/3;
+      max-height:44vh;
+      overflow:hidden;
+      border-bottom:1px solid var(--line);
+    }
+    .hero img{
+      width:100%;height:100%;
+      object-fit:cover;
+      object-position:50% 30%;
+      display:block;
+    }
+    .hero::after{
+      content:"";
+      position:absolute; inset:0;
+      background:linear-gradient(180deg, rgba(13,25,48,0) 40%, #0d1930 96%);
+    }
+    .hero .tagline{
+      position:absolute;
+      left:50%; bottom:16px;
+      transform:translateX(-50%);
+      font-family:'Share Tech Mono',monospace;
+      font-size:0.72rem;
+      letter-spacing:0.35em;
+      text-transform:uppercase;
+      color:var(--fire-orange);
+      text-shadow:0 0 14px rgba(255,138,31,0.5);
+      z-index:2;
+      white-space:nowrap;
+    }
+
+    /* ---------- MAIN STAGE ---------- */
+    main{
+      width:100%;
+      max-width:1040px;
+      padding:0 20px;
+      margin-top:-8px;
+    }
+
+    .cabinet{
+      background:linear-gradient(180deg, var(--bg-panel), #0e1830);
+      border:1px solid var(--line);
+      border-radius:6px;
+      padding:18px;
+      box-shadow:0 24px 60px rgba(0,0,0,0.5);
+    }
+
+    /* screen bezel w/ chrome corner brackets */
+    .screen{
+      position:relative;
+      background:#04070c;
+      border:2px solid var(--chrome-dark);
+      border-radius:4px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      overflow:hidden;
+      box-shadow:inset 0 0 40px rgba(0,0,0,0.85);
+    }
+    .screen .bracket{
+      position:absolute;
+      width:26px; height:26px;
+      border:2px solid var(--chrome-light);
+      opacity:0.75;
+      pointer-events:none;
+      z-index:2;
+    }
+    .bracket.tl{ top:8px; left:8px; border-right:none; border-bottom:none; }
+    .bracket.tr{ top:8px; right:8px; border-left:none; border-bottom:none; }
+    .bracket.bl{ bottom:8px; left:8px; border-right:none; border-top:none; }
+    .bracket.br{ bottom:8px; right:8px; border-left:none; border-top:none; }
+
+    #gameContainer{
+      width:100%;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      line-height:0;
+    }
+    #gameContainer canvas{
+      max-width:100%;
+      height:auto;
+      display:block;
+      image-rendering:pixelated;
+      image-rendering:crisp-edges;
+    }
+
+    .screen-hint{
+      text-align:center;
+      font-size:0.72rem;
+      font-family:'Share Tech Mono',monospace;
+      color:var(--text-muted);
+      letter-spacing:0.04em;
+      margin-top:10px;
+    }
+
+    /* ---------- FIELD MANUAL (controls) ---------- */
+    .manual{
+      margin-top:22px;
+      background:linear-gradient(180deg, var(--bg-panel), #0e1830);
+      border:1px solid var(--line);
+      border-radius:6px;
+      padding:22px;
+    }
+    .manual h2{
+      margin:0 0 4px;
+      font-family:'Bungee',sans-serif;
+      font-weight:400;
+      font-size:1.5rem;
+      letter-spacing:0.02em;
+      background:linear-gradient(90deg, var(--fire-dark), var(--fire-orange) 60%, #ffc266);
+      -webkit-background-clip:text;
+      background-clip:text;
+      color:transparent;
+      text-transform:uppercase;
+    }
+    .manual .sub{
+      margin:0 0 18px;
+      font-size:0.8rem;
+      color:var(--text-muted);
+      font-family:'Share Tech Mono',monospace;
+      letter-spacing:0.03em;
+    }
+
+    .loadout{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:16px;
+    }
+    @media (max-width:640px){
+      .loadout{grid-template-columns:1fr;}
+    }
+    .loadout-col{
+      border:1px solid var(--line);
+      border-radius:4px;
+      padding:14px 16px;
+      background:rgba(255,255,255,0.02);
+    }
+    .loadout-col h3{
+      margin:0 0 10px;
+      font-size:0.72rem;
+      letter-spacing:0.25em;
+      text-transform:uppercase;
+      color:var(--chrome-light);
+      font-family:'Share Tech Mono',monospace;
+      font-weight:400;
+    }
+    .move-row{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      padding:7px 0;
+    }
+    .move-row + .move-row{ border-top:1px dashed var(--line); }
+    kbd{
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      min-width:26px;
+      height:24px;
+      padding:0 6px;
+      background:linear-gradient(180deg, var(--chrome-light) 0%, var(--chrome-mid) 100%);
+      border:1px solid var(--chrome-dark);
+      border-bottom-width:2px;
+      border-radius:4px;
+      font-family:'Share Tech Mono',monospace;
+      font-size:0.75rem;
+      font-weight:700;
+      color:#1a1c1f;
+      flex-shrink:0;
+    }
+    .move-name{ font-weight:600; font-size:0.92rem; }
+    .move-desc{ margin-left:auto; font-size:0.78rem; color:var(--text-muted); text-align:right; }
+
+    .intel{
+      margin-top:16px;
+      display:flex;
+      align-items:center;
+      gap:12px;
+      padding:12px 14px;
+      background:rgba(91,107,58,0.18);
+      border:1px solid rgba(91,107,58,0.5);
+      border-radius:4px;
+      font-size:0.85rem;
+    }
+    .intel .tag{
+      font-family:'Share Tech Mono',monospace;
+      font-size:0.65rem;
+      letter-spacing:0.15em;
+      color:#b7d17e;
+      border:1px solid rgba(183,209,126,0.4);
+      padding:3px 7px;
+      border-radius:3px;
+      flex-shrink:0;
+    }
+
+    .focus-note{
+      margin-top:16px;
+      font-size:0.78rem;
+      color:var(--text-muted);
+      font-style:italic;
+    }
+  </style>
+
   <script src="js/phaser-arcade-physics.min.js"></script>
   <script src="src/boot.js"></script>
   <script src="src/stages.js"></script>
@@ -16,6 +281,62 @@
 </head>
 <body>
 
-<div id="gameContainer"></div>
+  <div class="hero">
+    <img src="assets/titlescreenExample.png" alt="Warzone: Last Straw">
+    <div class="tagline">Shoot 'em Up — Powered by Phaser</div>
+  </div>
 
+  <main>
+    <div class="cabinet">
+      <div class="screen">
+        <span class="bracket tl"></span>
+        <span class="bracket tr"></span>
+        <span class="bracket bl"></span>
+        <span class="bracket br"></span>
+        <div id="gameContainer"></div>
+      </div>
+      <p class="screen-hint">Click the screen to give it focus before you fly</p>
+    </div>
+
+    <div class="manual">
+      <h2>Field Manual</h2>
+      <p class="sub">// pick a loadout — both work at once</p>
+
+      <div class="loadout">
+        <div class="loadout-col">
+          <h3>Keyboard</h3>
+          <div class="move-row">
+            <kbd>&#8592;</kbd><kbd>&#8593;</kbd><kbd>&#8595;</kbd><kbd>&#8594;</kbd>
+            <span class="move-name">Move plane</span>
+          </div>
+          <div class="move-row">
+            <kbd>Z</kbd>
+            <span class="move-name">Fire</span>
+            <span class="move-desc">hold to sustain</span>
+          </div>
+        </div>
+        <div class="loadout-col">
+          <h3>Mouse</h3>
+          <div class="move-row">
+            <kbd style="min-width:44px;">click, sustain, move</kbd>
+            <span class="move-name">Steer plane</span>
+          </div>
+          <div class="move-row">
+            <kbd style="min-width:44px;">click</kbd>
+            <span class="move-name">Fire + Steer plane</span>
+            <span class="move-desc">hold to sustain, hold an move to steer</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="intel">
+        <span class="tag">Intel</span>
+        <span>Fly through powerups to upgrade your firepower — stack them to survive the last straw.</span>
+      </div>
+
+      <p class="focus-note">Note: click on the game screen first — the browser won't send keys or clicks to the game until it has focus.</p>
+    </div>
+  </main>
+
+</body>
 </html>
